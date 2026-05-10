@@ -1,0 +1,57 @@
+
+-- Create avatars bucket (public read, auth write to own folder)
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('avatars', 'avatars', true)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO storage.buckets (id, name, public)
+VALUES ('images', 'images', true)
+ON CONFLICT (id) DO NOTHING;
+
+-- Avatars: public read
+DO $$ BEGIN
+  CREATE POLICY "Avatars are publicly readable"
+    ON storage.objects FOR SELECT
+    USING (bucket_id = 'avatars');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE POLICY "Users upload own avatar"
+    ON storage.objects FOR INSERT TO authenticated
+    WITH CHECK (bucket_id = 'avatars' AND auth.uid()::text = (storage.foldername(name))[1]);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE POLICY "Users update own avatar"
+    ON storage.objects FOR UPDATE TO authenticated
+    USING (bucket_id = 'avatars' AND auth.uid()::text = (storage.foldername(name))[1]);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE POLICY "Users delete own avatar"
+    ON storage.objects FOR DELETE TO authenticated
+    USING (bucket_id = 'avatars' AND auth.uid()::text = (storage.foldername(name))[1]);
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- Images: public read, auth write
+DO $$ BEGIN
+  CREATE POLICY "Images are publicly readable"
+    ON storage.objects FOR SELECT
+    USING (bucket_id = 'images');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE POLICY "Authenticated upload images"
+    ON storage.objects FOR INSERT TO authenticated
+    WITH CHECK (bucket_id = 'images');
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+DO $$ BEGIN
+  CREATE POLICY "Admins manage images"
+    ON storage.objects FOR ALL TO authenticated
+    USING (bucket_id = 'images' AND has_role(auth.uid(), 'admin'::app_role))
+    WITH CHECK (bucket_id = 'images' AND has_role(auth.uid(), 'admin'::app_role));
+EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+
+-- Add avatar_url to profiles if missing
+ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS avatar_url text;
