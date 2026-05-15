@@ -1,9 +1,35 @@
-// @lovable.dev/vite-tanstack-config already includes the following — do NOT add them manually
-// or the app will break with duplicate plugins:
-//   - tanstackStart, viteReact, tailwindcss, tsConfigPaths, cloudflare (build-only),
-//     componentTagger (dev-only), VITE_* env injection, @ path alias, React/TanStack dedupe,
-//     error logger plugins, and sandbox detection (port/host/strictPort).
-// You can pass additional config via defineConfig({ vite: { ... } }) if needed.
-import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { defineConfig } from 'vite';
+import react from '@vitejs/plugin-react';
+import tailwindcss from '@tailwindcss/vite';
+import tsconfigPaths from 'vite-tsconfig-paths';
+import { TanStackRouterVite } from '@tanstack/router-plugin/vite';
+import { cloudflare } from '@cloudflare/vite-plugin';
 
-export default defineConfig();
+// استخدم متغيرات البيئة للتمييز بين المنصات
+const isCloudflare = process.env.CF_PAGES === 'true' || process.env.USE_CLOUDFLARE === 'true';
+const isVercel = process.env.VERCEL === '1';
+
+export default defineConfig({
+  plugins: [
+    TanStackRouterVite(),
+    react(),
+    tailwindcss(),
+    tsconfigPaths(),
+    // فقط إذا كنا على Cloudflare نضيف هذا المكون الإضافي
+    ...(isCloudflare ? [cloudflare()] : []),
+  ],
+  server: {
+    port: 3000,
+    strictPort: false,
+    host: true,
+  },
+  build: {
+    outDir: 'dist',
+    sourcemap: true,
+  },
+  // تعريف المتغيرات البيئية التي ستُمرر للعميل
+  define: {
+    'process.env.VERCEL': JSON.stringify(isVercel),
+    'process.env.CF_PAGES': JSON.stringify(isCloudflare),
+  },
+});
