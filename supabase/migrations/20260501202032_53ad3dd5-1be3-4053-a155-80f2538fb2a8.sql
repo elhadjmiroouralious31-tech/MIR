@@ -1,0 +1,1 @@
+UPDATE public.places SET image_url = '/src/assets/places/place-' || id::text || '.jpg', updated_at = now();
